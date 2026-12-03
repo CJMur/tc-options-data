@@ -2,30 +2,38 @@ name: Auto-Update Parquet Data
 
 on:
   schedule:
-    - cron: '*/15 * * * *' # Runs every 15 minutes automatically
-  workflow_dispatch: # Allows you to click a button to run it manually
+    # Backup schedule: every 15 minutes, but off the busy :00 / :15 / :30 / :45 marks where GitHub's scheduler is slowest.
+    # The main trigger is the Google Sheet script, which starts this job as soon as the sheet changes.
+    - cron: '4,19,34,49 * * * *'
+  workflow_dispatch: # Lets you (or the Google Sheet script) start it on demand
+
+# Never run two updates at once; a second request waits for the first to finish.
+concurrency:
+  group: update-data
+  cancel-in-progress: false
 
 jobs:
   update-data:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write # Allows the bot to save the files back to the repo
-      
+
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v3
-        
+        uses: actions/checkout@v4
+
       - name: Set up Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
-          
+          python-version: '3.12'
+
       - name: Install Dependencies
         run: pip install pandas pyarrow requests
-        
+
       - name: Run Data Fetcher
         run: python update_data.py
-        
+
       - name: Commit and Push Parquet Files
         run: |
           git config --global user.name "Data-Bot"
